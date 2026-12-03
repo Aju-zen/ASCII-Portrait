@@ -28,14 +28,11 @@
   const LID_SKIN_RAMP = [4, 6, 7, 8, 9, 12, 13, 14, 15]; // smooth skin texture chars: ;-~=+*#%@0
 
   const FACE_CX = DATA.faceCenter[0] * SRC_W;
-  const FACE_CY = DATA.faceCenter[1] * SRC_H;
   const EYE_MID_X = ((DATA.eyes.left.cx + DATA.eyes.right.cx) * 0.5) * SRC_W;
   const EYE_MID_Y = ((DATA.eyes.left.cy + DATA.eyes.right.cy) * 0.5) * SRC_H;
 
   // Timeline constants (seconds)
   const PHASE1_END = 5.0;     // 0–5s: top-to-bottom portrait materialization
-  const REVEAL_END = 7.0;     // 5–7s: 2-second full portrait reveal hold
-  const ZOOM_END   = 10.4;    // 7–10.4s: smooth cinematic zoom toward face
 
   // Canvas setup
   const canvas = document.getElementById('wallpaper');
@@ -241,47 +238,12 @@
       }
     },
 
-    update(elapsed) {
-      // Phase 2: Smooth cinematic face zoom from 7.0s to 10.4s
-      const zp = smootherstep(REVEAL_END, ZOOM_END, elapsed);
-      this.zoomProgress = zp;
-
-      const isCentered = Boolean(DATA.activeWidth);
-      // Target close-up framing: eyes, nose, smile, upper hand & styled hair
-      const desiredCloseHeight = isCentered ? 375 : 325;
-      const desiredCloseWidth  = 465; // portrait units spanning left waves to right waves
-      const closeScale = Math.min(vh / desiredCloseHeight, vw / desiredCloseWidth);
-      const targetScale = Math.max(this.baseScale * 1.48, Math.min(this.baseScale * 2.12, closeScale));
-
-      // Subtle living micro-breathing drift after zoom settles (never resets to black)
-      const postZoom = smoothstep(ZOOM_END, ZOOM_END + 2.5, elapsed);
-      const breathZoom = postZoom * (Math.sin((elapsed - ZOOM_END) * 0.34) * 0.022);
-      const breathPanX = postZoom * (Math.sin((elapsed - ZOOM_END) * 0.23) * 4.5);
-      const breathPanY = postZoom * (Math.cos((elapsed - ZOOM_END) * 0.29) * 3.0);
-
-      // Focus point in portrait coordinates
-      const focusX = FACE_CX + (isCentered ? 0 : -14) + breathPanX;
-      const focusY = FACE_CY + (isCentered ? 0 : 6) + breathPanY;
-
-      const curScale = this.baseScale + (targetScale - this.baseScale) * zp;
-      const finalScale = curScale * (1 + breathZoom);
-
-      const closeOffsetX = vw * (isCentered ? 0.5 : 0.515) - focusX * finalScale;
-      const closeOffsetY = vh * (isCentered ? 0.5 : 0.495) - focusY * finalScale;
-
-      // Smoothly interpolate full-portrait anchor to face-centered close-up anchor
-      const baseXScaled = vw - SRC_W * finalScale;
-      const baseYScaled = this.baseOffsetY + (this.baseScale - finalScale) * (SRC_H * 0.5);
-
-      // Exact match at zp = 0
-      const startOX = this.baseOffsetX;
-      const startOY = this.baseOffsetY;
-
-      this.scale = finalScale;
-      this.offsetX = startOX + (closeOffsetX - startOX) * zp;
-      this.offsetY = startOY + (closeOffsetY - startOY) * zp;
-      void baseXScaled;
-      void baseYScaled;
+    update() {
+      // Keep full portrait framing static without zooming in after reveal
+      this.zoomProgress = 0;
+      this.scale = this.baseScale;
+      this.offsetX = this.baseOffsetX;
+      this.offsetY = this.baseOffsetY;
     },
 
     screenToPortraitX(sx) {
