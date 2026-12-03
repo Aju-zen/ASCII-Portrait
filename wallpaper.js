@@ -211,11 +211,18 @@
       glowCanvas.width = Math.max(1, Math.round(vw * 0.28));
       glowCanvas.height = Math.max(1, Math.round(vh * 0.28));
 
-      // Compute seamless full-screen base framing:
-      // Portrait occupies x: 294..1024 (730px wide) with dramatic black space on left.
-      // Anchor bottom-right cleanly on standard widescreen laptops so right shoulder never floats.
       const aspect = vw / Math.max(1, vh);
-      if (aspect >= 1.28) {
+      const isCentered = Boolean(DATA.activeWidth);
+      if (isCentered) {
+        const activeW = DATA.activeWidth;
+        if (aspect >= 1.28) {
+          this.baseScale = Math.min(vh / SRC_H, (vw * 0.96) / activeW);
+        } else {
+          this.baseScale = Math.min(vw / activeW, vh / SRC_H);
+        }
+        this.baseOffsetX = (vw - SRC_W * this.baseScale) * 0.5;
+        this.baseOffsetY = vh - SRC_H * this.baseScale;
+      } else if (aspect >= 1.28) {
         const sH = vh / SRC_H;
         const sW = vw / SRC_W;
         this.baseScale = Math.max(sH, sW);
@@ -239,8 +246,9 @@
       const zp = smootherstep(REVEAL_END, ZOOM_END, elapsed);
       this.zoomProgress = zp;
 
-      // Target close-up framing: eyes, bindi, nose, smile, upper mehendi hand & flowing side hair
-      const desiredCloseHeight = 325; // portrait units spanning crown-hair to chin/upper-hand
+      const isCentered = Boolean(DATA.activeWidth);
+      // Target close-up framing: eyes, nose, smile, upper hand & styled hair
+      const desiredCloseHeight = isCentered ? 375 : 325;
       const desiredCloseWidth  = 465; // portrait units spanning left waves to right waves
       const closeScale = Math.min(vh / desiredCloseHeight, vw / desiredCloseWidth);
       const targetScale = Math.max(this.baseScale * 1.48, Math.min(this.baseScale * 2.12, closeScale));
@@ -251,15 +259,15 @@
       const breathPanX = postZoom * (Math.sin((elapsed - ZOOM_END) * 0.23) * 4.5);
       const breathPanY = postZoom * (Math.cos((elapsed - ZOOM_END) * 0.29) * 3.0);
 
-      // Focus point in portrait coordinates: eyes/bindi/nose/smile slightly centered
-      const focusX = FACE_CX - 14 + breathPanX;
-      const focusY = FACE_CY + 6 + breathPanY;
+      // Focus point in portrait coordinates
+      const focusX = FACE_CX + (isCentered ? 0 : -14) + breathPanX;
+      const focusY = FACE_CY + (isCentered ? 0 : 6) + breathPanY;
 
       const curScale = this.baseScale + (targetScale - this.baseScale) * zp;
       const finalScale = curScale * (1 + breathZoom);
 
-      const closeOffsetX = vw * 0.515 - focusX * finalScale;
-      const closeOffsetY = vh * 0.495 - focusY * finalScale;
+      const closeOffsetX = vw * (isCentered ? 0.5 : 0.515) - focusX * finalScale;
+      const closeOffsetY = vh * (isCentered ? 0.5 : 0.495) - focusY * finalScale;
 
       // Smoothly interpolate full-portrait anchor to face-centered close-up anchor
       const baseXScaled = vw - SRC_W * finalScale;
@@ -289,8 +297,10 @@
   // 2. FALLING AMBIENT DIGITAL DUST (Phase 1 Top-to-Bottom Materialization)
   // =========================================================================
   const INTRO_PARTICLES = 135;
+  const introMinX = DATA.activeWidth ? (SRC_W - DATA.activeWidth) * 0.5 : 280;
+  const introSpanX = DATA.activeWidth ? DATA.activeWidth : (SRC_W - 290);
   const introP = Array.from({ length: INTRO_PARTICLES }, (_, k) => ({
-    x: 280 + hash01(k * 9.1) * (SRC_W - 290),
+    x: introMinX + hash01(k * 9.1) * introSpanX,
     y: -hash01(k * 5.7) * 380,
     speed: 90 + hash01(k * 3.3) * 155,
     swayAmp: 3 + hash01(k * 7.9) * 8,
@@ -303,7 +313,7 @@
   // =========================================================================
   // 3. INDEPENDENT LAYER 1: CONTINUOUS FLOWING HAIR + STRAY DRIFT PARTICLES
   // =========================================================================
-  const STRAY_COUNT = 54;
+  const STRAY_COUNT = DATA.activeWidth ? 24 : 54;
   const strayParticles = [];
   if (hairEdgeIndices.length > 0) {
     for (let k = 0; k < STRAY_COUNT; k++) {
@@ -312,8 +322,8 @@
         homeIdx,
         phase: hash01(k * 6.3 + 1.9) * 14.0,
         period: 4.8 + hash01(k * 8.9) * 4.4,
-        driftX: (baseX[homeIdx] < 600 ? -1 : 1) * (16 + hash01(k * 4.7) * 38),
-        driftY: -8 + hash01(k * 15.1) * 34,
+        driftX: (baseX[homeIdx] < FACE_CX ? -1 : 1) * ((DATA.activeWidth ? 7 : 16) + hash01(k * 4.7) * (DATA.activeWidth ? 14 : 38)),
+        driftY: -6 + hash01(k * 15.1) * (DATA.activeWidth ? 16 : 34),
         curlFreq: 1.4 + hash01(k * 3.9) * 1.6,
         glyphIdx: 1 + Math.floor(hash01(k * 19.3) * 6),
       });
